@@ -157,8 +157,8 @@ def compare(board, nl: AltiumNetlist, ref_of: dict | None = None, sheet_suffix: 
             if an != best:
                 cmp.mismatched_pins.append((p[0], p[1], kn, an))
     # Two KiCad nets in one Altium net = a short.  The per-net check above cannot see it (every pin
-    # of each KiCad net is in "its" Altium net), so it is checked separately: one test board reported
-    # 65/65 while USB_D_N was joined to VBUS.
+    # of each KiCad net is in "its" Altium net), so it is checked separately: a board can
+    # report every net as matched while two of them are joined.
     joined: dict[str, set] = defaultdict(set)
     for kn, pins in kicad_nets.items():
         for p in pins:
@@ -177,7 +177,7 @@ def compare(board, nl: AltiumNetlist, ref_of: dict | None = None, sheet_suffix: 
         if Counter(nl.pin_net.get(p) for p in pins).most_common(1)[0][1] == len(pins):
             cmp.nets_ok -= 1
     # a net the designer named in KiCad keeps that name in Altium (a local label's sheet path
-    # '/05_USB_UART/USB_3V3' becomes 'USB_3V3'); KiCad's automatic names may change freely
+    # '/Sheet A/NET_1' becomes 'NET_1'); KiCad's automatic names may change freely
     for kn, an in cmp.net_map.items():
         if kn.startswith(("Net-(", "unconnected-(")):
             continue
@@ -301,8 +301,8 @@ def compare_bom(kicad_rows: dict, nl: AltiumNetlist, variant: str = "DNP") -> Bo
             diffs.append(("value/comment", k.get("value"), a.get("comment")))
         if k.get("footprint") and k["footprint"] != a.get("footprint"):
             diffs.append(("footprint", k["footprint"], a.get("footprint")))
-        # Altium parameter names ignore case and its values lose surrounding blanks (U13 MPN
-        # 'AT25DF641A-SH-T '): neither is a difference
+        # Altium parameter names ignore case and its values lose surrounding blanks (an MPN
+        # 'ABC123 '): neither is a difference
         ap = {str(n).lower(): v for n, v in (a.get("params") or {}).items()}
         for pk, pv in (k.get("params") or {}).items():
             av = ap.get(pk.lower(), "") or ""

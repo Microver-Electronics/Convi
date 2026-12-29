@@ -7,10 +7,10 @@ begin
   C := It.FirstSchObject;
   while C <> Nil do
   begin
-    if (C.Designator.Text = 'U504') then
+    if (C.Designator.Text = 'U1') then
     begin
       C.Selection := True;
-      L('selected U504 at ' + IntToStr(CoordToMils(C.Location.X)) + ',' + IntToStr(CoordToMils(C.Location.Y)));
+      L('selected U1 at ' + IntToStr(CoordToMils(C.Location.X)) + ',' + IntToStr(CoordToMils(C.Location.Y)));
     end
     else C.Selection := False;
     C := It.NextSchObject;

@@ -646,7 +646,7 @@ begin
   T.ShowBorder := VB('border');
   T.WordWrap := True;
   { KiCad text has no background.  Altium's default solid white frame hid the wires,
-    ports and parts underneath it (UART_RX port next to R520 on 05_usb_uart). }
+    ports and parts underneath it (a port next to a resistor, for example). }
   try
     T.IsSolid := False;
   except
@@ -751,7 +751,7 @@ begin
 end;
 
 { ------------------------------------------------------------------ signal harnesses
-  KiCad group buses (Ethernet_P0 with bus alias 10GbE: unrelated nets bundled) are Altium signal harnesses: a harness
+  KiCad group buses (a prefix with a bus alias: unrelated nets bundled) are Altium signal harnesses: a harness
   connector whose entries take the member wires, signal harness lines, and ports / sheet entries of the
   harness type.  Property names follow the file records (HarnessConnectorSide, PrimaryConnectionPosition,
   DistanceFromTop, HarnessType); each is tried with its alternatives and a failure is logged. }

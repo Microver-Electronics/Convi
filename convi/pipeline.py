@@ -782,6 +782,19 @@ def convert(ins: Inspection, out_dir: Path, resolver: ModelResolver, opts: Conve
             if chk.pad_errors or chk.tracks_missing or chk.vias_missing or chk.arcs_missing or chk.pad_net_errors:
                 iss.warn("verify", "PCB geometry differs from KiCad: " + chk.summary() +
                          " (details in _convi/pcbcheck.json)")
+            if not chk.shape_check:
+                iss.warn("verify", "Copper shapes of custom pads and drawings could not be compared with KiCad: " +
+                         chk.shape_check_error)
+            if chk.shapes_missing:
+                iss.error("verify", f"{len(chk.shapes_missing)} custom pad copper shape(s) are not where KiCad has "
+                                    "them: " + ", ".join(f"{r} ({l})" for r, l in sorted(
+                                        {(r, l) for r, l, _ in chk.shapes_missing})[:20]) +
+                          " (details in _convi/pcbcheck.json)")
+            if chk.drawings_missing:
+                by = Counter((l, on) for _, l, _, on in chk.drawings_missing)
+                iss.warn("verify", f"{len(chk.drawings_missing)} drawing(s) are missing or on another layer: " +
+                         ", ".join(f"{l}: {n}" + (f" (found on {on})" if on else "") for (l, on), n in
+                                   by.most_common(10)) + " (details in _convi/pcbcheck.json)")
             if not (ins.board.tracks or ins.board.arcs or ins.board.vias):
                 iss.info("drc", "The KiCad board is not routed yet: Altium's un-routed net check was skipped")
             excl_pairs = _kicad_excluded_pairs(pcbc)
@@ -832,7 +845,7 @@ def convert(ins: Inspection, out_dir: Path, resolver: ModelResolver, opts: Conve
                     if kind == "Clearance" and hole_exact:
                         # a non-plated hole whose Altium pad is exactly the hole: Convi's hole clearance rule
                         # measures what KiCad's hole clearance check measures, so KiCad's DRC has the pair too
-                        # (e.g. USB-C and connector pegs 0.19 mm from the pads)
+                        # (e.g. connector pegs close to the pads)
                         keep = []
                         for d in det:
                             (hole_too if _drc_pad_keys(d) & hole_exact else keep).append(d)
@@ -840,11 +853,25 @@ def convert(ins: Inspection, out_dir: Path, resolver: ModelResolver, opts: Conve
                         det = keep
                         if n <= 0:
                             continue
+                    if kind == "ShortCircuit" and chk.own_shorts:
+                        own = set(chk.own_shorts)
+                        keep = [d for d in det if d not in own]
+                        refs = sorted({r for d in det if d in own for r in re.findall(r"\bPad ([^\s(]+)-", d)})
+                        iss.warn("drc", f"Altium DRC: {len(det) - len(keep)} short circuit(s) between a part's pads "
+                                        "and its own copper without a net (custom pads without a number in the KiCad "
+                                        "footprint, which overlap the pads there too), not between two nets: " +
+                                 ", ".join(refs[:20]))
+                        n -= len(det) - len(keep)
+                        det = keep
+                        if n <= 0:
+                            continue
                     ex = det[:5]
                     hint = (" - mostly pads that KiCad's zone fill reaches through very narrow copper but "
                             "Altium's polygon pour does not" if kind == "UnRoutedNet" else "")
-                    iss.warn("drc", f"Altium DRC: {n} {label}(s){hint}. First: " + " | ".join(ex) +
-                             " (full list in _convi/drc_report.txt)")
+                    # a short can make the board unusable: an error, not one warning among others
+                    (iss.error if kind == "ShortCircuit" else iss.warn)(
+                        "drc", f"Altium DRC: {n} {label}(s){hint}. First: " + " | ".join(ex) +
+                               " (full list in _convi/drc_report.txt)")
             if hole_too:
                 hc = getattr(pcbc, "hole_clearance_mm", 0.0) or 0.0
                 iss.info("drc", f"{len(hole_too)} Altium clearance violation(s) between a non-plated hole and copper "

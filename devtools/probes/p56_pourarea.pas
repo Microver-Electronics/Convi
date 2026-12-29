@@ -1,7 +1,7 @@
 procedure Body;
 var D, B, It, G, GI, R: Variant; n: Integer; A: Double; P: String;
 begin
-  P := '%OUT%\batch\One-Air-Max\One-Air-Max.PcbDoc';
+  P := '%OUT%\batch\board\board.PcbDoc';
   D := Client.OpenDocument('PCB', P);
   B := PCBServer.GetPCBBoardByPath(P);
   It := B.BoardIterator_Create;

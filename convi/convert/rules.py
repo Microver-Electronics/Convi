@@ -592,11 +592,10 @@ class RuleBuilder:
                 self.hole_clear_pads += len(mems)
                 src = f"KiCad hole clearance {hc:g} mm from the drill edge ({_list(mems)})"
                 if npth:
-                    # NPTH: the hole clearance decides against everything (a 2.5 mm isolation or 4 mm mains
+                    # NPTH: the hole clearance decides against everything (a large net-to-net
                     # clearance rule does not reach a net-less NPTH hole in KiCad), so this override sits
-                    # above the class and custom rules (seen on a test board: a USB isolation rule held the
-                    # isolated-ground pours 2.5 mm off the mounting holes and flagged 71 hole/USB pairs KiCad
-                    # accepts).
+                    # above the class and custom rules (seen on a test board: a wide custom rule held pours
+                    # far off the mounting holes and flagged pairs KiCad accepts).
                     # Only custom hole / physical clearance rules that surely apply raise it, per pour.
                     src += " (NPTH: copper clearance rules do not apply in KiCad)"
                     overrides.append((cl, 2, n, f"InPadClass({q(n)})", src))

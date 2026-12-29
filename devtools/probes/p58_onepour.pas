@@ -20,7 +20,7 @@ end;
 procedure Body;
 var D, B, It, G: Variant; P: String; i: Integer;
 begin
-  P := '%OUT%\batch\One-Air-Max\One-Air-Max.PcbDoc';
+  P := '%OUT%\batch\board\board.PcbDoc';
   D := Client.OpenDocument('PCB', P);
   D.SetModified(False);
   Client.CloseDocument(D);
@@ -32,7 +32,7 @@ begin
   It.AddFilter_LayerSet(AllLayers);
   It.AddFilter_Method(eProcessAll);
   G := It.FirstPCBObject;
-  while (G <> Nil) and (G.Name <> 'BAT1_FCu') do G := It.NextPCBObject;
+  while (G <> Nil) and (G.Name <> 'POUR_A') do G := It.NextPCBObject;
   B.BoardIterator_Destroy(It);
   L('pts=' + IntToStr(G.PointCount) + ' poured=' + BoolToStr(G.Poured, True) + ' type=' + IntToStr(G.PolygonType) + ' arcmode=' + IntToStr(G.ArcPourMode) + ' border=' + IntToStr(G.BorderWidth) + ' expand=' + IntToStr(G.ExpandOutline) + ' ignoreViol=' + BoolToStr(G.IgnoreViolations, True));
   for i := 0 to G.PointCount do

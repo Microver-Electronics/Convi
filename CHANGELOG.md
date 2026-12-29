@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.2 - 2026-12-29
+
+* Custom-shape pads of bottom-side parts: their copper is no longer mirrored to the wrong side of the pad. Chamfered
+  and trapezoid pads of bottom-side parts are corrected the same way.
+* Drawings on Mechanical 17 and above stay on their own layer; before, all of them were merged on Mechanical 16.
+* New check after the conversion: the copper of custom, chamfered and trapezoid pads and every drawing, with its
+  layer, are read back from the saved PcbDoc and compared with KiCad. Misplaced copper is reported as an error.
+* Short circuits reported by Altium's DRC are errors, except the overlap of a part's own net-less copper with its own
+  pads, which the KiCad footprint has too and which is listed as a warning.
+* Point anchors of custom pads are no longer counted as missing pads.
+* Wizard, result page: new tile *Shapes in place*; the numbers of all tiles fit when there are more than five.
+
 ## 0.3.1 - 2026-11-23
 
 * Schematic symbols are built as one piece: a click on a line, arc or pin of a part selects the whole part, with

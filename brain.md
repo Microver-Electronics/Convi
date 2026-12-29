@@ -103,8 +103,8 @@ These rules come from real mistakes. Follow them strictly.
   document the condition that triggers it.
 
 ### 2.3 Definition of done for a change
-1. Offline tests pass: `py -m pytest -q tests` (`test_offline.py`: 31 tests with the KiCad demos in
-   `testdata/kicad-src/demos`, 4 skipped without them; `test_outputs.py`: 9 tests).
+1. Offline tests pass: `py -m pytest -q tests` (`test_offline.py`: 38 tests with the KiCad demos in
+   `testdata/kicad-src/demos`, 4 skipped without them; `test_outputs.py`: 11 tests).
 2. Offline IR regression (section 10.3): the IR of every reference project is byte-identical to the
    previous version, except for the intended change.
 3. A real conversion of at least one affected project, checked in Altium (connectivity, ECO, DRC, ERC,
@@ -114,7 +114,7 @@ These rules come from real mistakes. Follow them strictly.
 5. This file updated: the fact in its topic section and a log entry in section 14.
 
 ### 2.4 Reporting results
-* State numbers: "nets 644/644, pins 2517/2517, DRC 6 (equals KiCad's 6)", not "looks fine".
+* State numbers: "nets 120/120, pins 480/480, DRC 6 (equals KiCad's 6)", not "looks fine".
 * Separate three kinds of remaining difference: conversion errors (bugs), known Altium/KiCad engine
   differences (section 12), and facts of the source design (KiCad reports them too).
 * When KiCad is the reference, use KiCad's own output (`kicad-cli pcb drc`, `kicad-cli sch erc`,
@@ -238,6 +238,11 @@ Measured on Altium Designer 26.x unless stated otherwise.
   dielectric under a copper layer is `LayerObject.Dielectric`.
 * Mechanical layers: `LayerObject_V7[ILayer.MechanicalLayer(n)]` with `MechanicalLayerEnabled`, `Name`,
   `Kind` (`TMechanicalLayerKind`); pairs via `Board.MechanicalPairs.AddPair`.
+* `eMechanical1 + n - 1` is valid up to 16 only. Objects on Mechanical 17+ get `ILayer.MechanicalLayer(n)` as their
+  `Layer` (`LayerOf`). Verified in AD24 on several layers above 16 (tracks, arcs, regions).
+  In the PcbDoc such objects keep the legacy layer byte 72; the V7 id (0x01020000 + n) names the layer.
+* KiCad stores all local geometry of a flipped footprint already flipped: pad positions, graphics, and also custom pad
+  primitives, chamfer corners and trapezoid sides. In the library frame (y up, on top) y is KiCad's y, not -y.
 * Board outline and polygons: `TPolySegment`; a polygon needs `PointCount=N` and `Segments[N]=Segments[0]`;
   an arc segment is centre/radius/Angle1..Angle2 (counter-clockwise).
 * Components: set Layer and Rotation before adding children; children use absolute coordinates. Convi builds
@@ -693,13 +698,13 @@ ECO, DRC and ERC counts, pour areas, total time. Record the numbers in the log.
 | Board | Characteristics | Final result |
 |---|---|---|
 | KiCad demos (13) | hierarchy, multi-unit, buses, KiCad 6-10 formats | 11 with ECO 0, nets/pins 100 %; one with 3 pins touching wire middles in the source; one with an inline group bus `I2C{SCL, SDA}` (2 pins) |
-| A | power converter, KiCad 10, 11 sheets, 373 parts, unfinished routing | 169/169 nets, 982/982 pins, ECO 0; unrouted = KiCad's 48; pours within 1 % |
-| B | multilayer board with a customer sheet template | DRC = KiCad warnings only; TTF silk within 0.3 mil |
-| C | 4-layer high-voltage board, 26 custom rules | nets/BOM exact, DRC = KiCad (6 fine-pitch), 9 of 11 pours within 0.11 % |
+| A | hierarchical KiCad 10 board, unfinished routing | nets/pins exact, ECO 0; unrouted = KiCad's; pours within 1 % |
+| B | multilayer board with a sheet template | DRC = KiCad warnings only; TTF silk within 0.3 mil |
+| C | 4-layer board, many custom rules | nets/BOM exact, DRC = KiCad, most pours within 0.11 % |
 | D | first real hierarchical sheets | DRC 0, ERC matrix as KiCad |
-| E | open hardware, two boards on one panel, repeated sheets, mouse bites | 162/162 nets; remaining DRC = KiCad warnings + zone slivers |
-| F | 8-layer, group buses across hierarchy, BGA via pad removal | 259/259 nets, 1559/1559 pins, DRC 6 = KiCad 10 DRC exactly, harness ERC 0 errors |
-| G | 8-layer SoM carrier, 644 nets, 117 zones, layer-specific diff pairs | 644/644 nets, 2517/2517 pins, BOM 544/544, ECO 0, inner planes within 0.2 % |
+| E | two boards on one panel, repeated sheets, mouse bites | nets exact; remaining DRC = KiCad warnings + zone slivers |
+| F | 8-layer, group buses across hierarchy, BGA via pad removal | nets/pins exact, DRC = KiCad 10 DRC exactly, harness ERC 0 errors |
+| G | large 8-layer board, many zones, layer-specific diff pairs | nets/pins/BOM exact, ECO 0, inner planes within 0.2 % |
 
 Typical times: 45 s to 340 s per project depending on size (Python about 10 s; the rest is Altium).
 
@@ -743,6 +748,19 @@ Typical times: 45 s to 340 s per project depending on size (Python about 10 s; t
 
 New entries go on top. Keep entries short; move lasting facts into sections 4 to 12.
 
+### 2026-12-29 Release 0.3.2: custom pad copper, mechanical layers, shape check
+* Check of a board Convi had not seen (section 13, item 1). Nets, pins, pads, BOM and ECO were exact, but the custom
+  pad copper of bottom-side parts was mirrored to the wrong side of its anchor, and the drawings of User layers on
+  Mechanical 17+ were all on Mechanical 16.
+* Missed before because the read-back compared pad centres, tracks, arcs and vias only: no copper shapes, no footprint
+  graphics. The DRC shorts were there, but only as one warning among others.
+* Change: `_custom_pad_polys`, `_emit_pad` and `_pad_outline` mirror back for flipped footprints; `LayerOf`;
+  `altium/pcbdoc_read.py` + `pcbcheck.check_shapes` (expected values straight from the KiCad file, never through the
+  converter's flip code); shorts are errors unless `own_copper_shorts` explains them.
+* Result: after a new conversion all custom pad copper, pads and drawings are exact in Altium, 0 errors. Offline IR:
+  only the mirrored regions differ from 0.3.1. The new check finds both errors in conversions made before the fix.
+  Regression round on the reference boards: not done.
+
 ### 2026-11-23 Release 0.3.1: symbols as one piece
 * Observation (board B): a click on a symbol line selected and moved that line alone, and a part was selected with
   a small box in one corner. A schematic drawn in Altium carries the "part of the symbol" marks on every symbol
@@ -750,8 +768,8 @@ New entries go on top. Keep entries short; move lasting facts into sections 4 to
 * Change: `builder_sch.pas` calls `UpdatePrimitivesAccessibility` at the end of every placed part and every library
   symbol; a failure is reported once and does not stop the build.
 * Result: probe p67 (same symbol without/with the call) - only the part with the call is selected whole. Board B
-  converted again: 332 of 332 symbol graphics and 360 of 360 pins marked, 150 of 150 library graphics; free sheet
-  graphics (392) untouched; apart from the marks and the random pin ids the sheets are record for record the same
+  converted again: all symbol graphics, pins and library graphics marked; free sheet
+  graphics untouched; apart from the marks and the random pin ids the sheets are record for record the same
   as before; report unchanged, no new issue.
 
 ### 2026-11-23 Release 0.3.0: built-in output templates

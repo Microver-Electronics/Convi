@@ -602,7 +602,7 @@ class PcbConverter:
             if len(uniq) < len(fp.shapes):
                 self.dup_graphics = getattr(self, "dup_graphics", 0) + len(fp.shapes) - len(uniq)
             got = merge_fp_lines(uniq, lambda L: L.endswith(".Cu") or L in ("Edge.Cuts", "Margin"))
-            # two overlapping source lines can simplify to the same segment (e.g. FB_0603 / SW_DS04 User.9 drawings):
+            # two overlapping source lines can simplify to the same segment (footprint drawings on User layers):
             # placed once
             seen2, out2 = set(), []
             for x in got:
@@ -654,8 +654,8 @@ class PcbConverter:
             lang = (fp.angle - tx.angle) if fp.flipped else (tx.angle - fp.angle)
             text = self.lib_text(tx.text) if not for_board else self._board_fp_text(tx.text, fp)
             if relabel:
-                # a test point the KiCad board named after its net ('VBUS'), linked to its schematic
-                # symbol (TP301): the board keeps showing the KiCad label, as a component text
+                # a test point the KiCad board named after its net, linked to its schematic
+                # symbol: the board keeps showing the KiCad label, as a component text
                 text = self.subst(tx.text, fp)
             if tx.kind == "textbox":
                 self._emit_textbox(ir, tx, fp=fp, A=A, layer=lay, text=text)
@@ -772,9 +772,10 @@ class PcbConverter:
             anchor = pad.anchor or "circle"
             shp = "R" if anchor == "circle" else "S"
             sx, sy = pad.size
-            custom_regions = self._custom_pad_polys(pad)
+            custom_regions = self._custom_pad_polys(pad, fp.flipped)
         elif poly is not None:
-            custom_regions = [poly]
+            # chamfer corners and trapezoid sides are stored flipped too (see _custom_pad_polys)
+            custom_regions = [[(px, -py) for px, py in poly]] if fp.flipped else [poly]
         kw = dict(x=x, y=y, rot=float(lrot), name=pad.number, layer=layer, shape=shp,
                   sx=mm(sx), sy=mm(sy), cr=float(cr))
         # padstack variants
@@ -876,8 +877,11 @@ class PcbConverter:
                 if "B.Paste" in lib_layers:
                     self._emit_region_int(ir, "BP", [pts])
 
-    def _custom_pad_polys(self, pad: Pad) -> list:
-        """Custom pad primitives -> list of polygons (pad-local Altium frame, mm)."""
+    def _custom_pad_polys(self, pad: Pad, flipped: bool = False) -> list:
+        """Custom pad primitives -> list of polygons (pad-local Altium frame, mm).
+
+        KiCad stores the primitives of a bottom-side footprint already flipped (y negated), like its other
+        local coordinates; footprints are built in library frame on top, so they are mirrored back here."""
         polys = []
         for pr in pad.primitives:
             w = pr.width
@@ -916,6 +920,8 @@ class PcbConverter:
                 bp = bezier_points(*[(p[0], -p[1]) for p in pr.pts])
                 for i in range(len(bp) - 1):
                     polys.append(self._stroke_poly(bp[i], bp[i + 1], w))
+        if flipped:
+            polys = [[(x, -y) for x, y in poly] for poly in polys]
         return polys
 
     @staticmethod
@@ -950,6 +956,8 @@ class PcbConverter:
         size = (max(pad.size[0] + 2 * grow, 0.01), max(pad.size[1] + 2 * grow, 0.01))
         shp, sx, sy, cr, poly = self._pad_geom(pad.shape, size, pad.rr_ratio, pad.chamfer,
                                                 pad.chamfer_ratio, pad.delta)
+        if poly is not None and fp.flipped:
+            poly = [(px, -py) for px, py in poly]
         if poly is None:
             if shp == "R":
                 if abs(sx - sy) < 1e-9:

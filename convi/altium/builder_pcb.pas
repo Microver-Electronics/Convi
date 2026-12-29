@@ -27,8 +27,9 @@ begin
   else if Copy(Code, 1, 4) = 'MECH' then
   begin
     n := StrToInt(Copy(Code, 5, 10));
-    if n > 16 then n := 16;
-    Result := eMechanical1 + n - 1;
+    { eMechanical1.. ends at 16; the layers above have ids of their own (same call as DoMech) }
+    if n > 16 then Result := ILayer.MechanicalLayer(n)
+    else Result := eMechanical1 + n - 1;
   end
   else if Copy(Code, 1, 1) = 'M' then
   begin

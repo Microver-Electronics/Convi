@@ -1,8 +1,8 @@
 procedure Body;
 var D, B, It, O: Variant; S: String; R: TCoordRect;
 begin
-  D := Client.OpenDocument('PCB', '%OUT%\batch\One-Air-Max\One-Air-Max.PcbDoc');
-  B := PCBServer.GetPCBBoardByPath('%OUT%\batch\One-Air-Max\One-Air-Max.PcbDoc');
+  D := Client.OpenDocument('PCB', '%OUT%\batch\board\board.PcbDoc');
+  B := PCBServer.GetPCBBoardByPath('%OUT%\batch\board\board.PcbDoc');
   It := B.SpatialIterator_Create;
   It.AddFilter_ObjectSet(AllObjects);
   It.AddFilter_LayerSet(MkSet(eTopLayer, eMultiLayer, eKeepOutLayer));

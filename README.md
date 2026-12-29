@@ -278,6 +278,7 @@ During the conversion Convi checks:
 | ECO preview | What *Design > Update PCB* would change; a clean conversion is `add 0, remove 0, re-link 0, footprint 0, pad-net 0` |
 | Placement | The first pad of every component against KiCad's coordinates |
 | PCB read-back | Every pad (position and net), track, arc and via of the saved PcbDoc (`_convi/pcbcheck.json`) |
+| Shapes read-back | Copper of custom, chamfered and trapezoid pads, and every drawing with its layer (`_convi/pcbcheck.json`) |
 | BOM | Parts, values and fields (`_convi/bom_check.csv`) |
 | Altium DRC | Shorts, unrouted connections, clearances (`_convi/drc_report.txt`) |
 | Copper pours | Poured area of every polygon against KiCad's zone fill |

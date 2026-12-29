@@ -1,9 +1,9 @@
 procedure Body;
 var D, S, It, O: Variant; Del: TInterfaceList; i: Integer; R: TCoordRect; X1, Y1, X2, Y2: Integer;
 begin
-  D := Client.OpenDocument('SCH', '%OUT%\preview\u504_preview.SchDoc');
+  D := Client.OpenDocument('SCH', '%OUT%\preview\preview.SchDoc');
   Client.ShowDocument(D);
-  S := SchServer.GetSchDocumentByPath('%OUT%\preview\u504_preview.SchDoc');
+  S := SchServer.GetSchDocumentByPath('%OUT%\preview\preview.SchDoc');
   X1 := MilsToCoord(7900); X2 := MilsToCoord(10300); Y1 := MilsToCoord(8900); Y2 := MilsToCoord(10500);
   Del := TInterfaceList.Create;
   It := S.SchIterator_Create;
@@ -21,5 +21,5 @@ begin
   S.TitleBlockOn := False;
   S.GraphicallyInvalidate;
   ResetParameters; AddStringParameter('Action', 'All'); RunProcess('Sch:Zoom');
-  L('kept around U504, removed ' + IntToStr(Del.Count));
+  L('kept around U1, removed ' + IntToStr(Del.Count));
 end;

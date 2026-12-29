@@ -30,7 +30,7 @@ begin
   It.AddFilter_LayerSet(AllLayers);
   It.AddFilter_Method(eProcessAll);
   G := It.FirstPCBObject;
-  while (G <> Nil) and (G.Name <> 'GND_BCu') do G := It.NextPCBObject;
+  while (G <> Nil) and (G.Name <> 'POUR_A') do G := It.NextPCBObject;
   B.BoardIterator_Destroy(It);
   L('poly ' + G.Name + ' pourindex ' + IntToStr(G.PourIndex));
   Lst := TStringList.Create;

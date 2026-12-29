@@ -193,7 +193,7 @@ def test_local_net_name_clash_turns_on_sheet_numbers():
     from convi.kicad.common import Issues
     sc = SchConverter.__new__(SchConverter)
     sc.issues = Issues()
-    clash = sc.plan_local_net_names(["/Left Board/SDA", "/Right Board/SDA", "GND", "Net-(R1-Pad2)", "/A/X"])
+    clash = sc.plan_local_net_names(["/Sheet A/SDA", "/Sheet B/SDA", "GND", "Net-(R1-Pad2)", "/A/X"])
     assert sc.append_sheet_numbers and list(clash) == ["SDA"]
     sc.plan_local_net_names(["/A/SDA", "/B/SCL", "GND"])
     assert not sc.append_sheet_numbers
@@ -283,15 +283,15 @@ def test_schematic_table_cells_and_markup():
                    ' (effects (font (size 1.27 1.27))))))')
     cells, lines = parse_table(node[0] if isinstance(node[0], list) else node)
     assert len(cells) == 2 and cells[1].pos == (161.29, 62.23) and len(lines) == 5
-    assert plain_markup(cells[1].text) == "Max ripple: 20mV_p-p" and plain_markup("V_{ACT}_RX") == "V_ACT_RX"
+    assert plain_markup(cells[1].text) == "Max ripple: 20mV_p-p" and plain_markup("V_{IN}_A") == "V_IN_A"
 
 
 def test_group_bus_becomes_signal_harness():
     from convi.convert.sch_convert import SchConverter, split_group_bus
     from convi.kicad.common import Issues
     from convi.kicad.sch import Label, Schematic, Wire
-    assert split_group_bus("PCIe_{x4}{PCIe}") == ("PCIe_{x4}", "PCIe")
-    assert split_group_bus("V_{FAN}") is None and split_group_bus("~{CE}") is None
+    assert split_group_bus("BUS_{x2}{DATA}") == ("BUS_{x2}", "DATA")
+    assert split_group_bus("V_{IN}") is None and split_group_bus("~{CE}") is None
     assert split_group_bus("ETH{D+ D-}") == ("ETH", "D+ D-")
     sch = Schematic(path=Path("sub.kicad_sch"))
     sch.bus_aliases = {"G": ["A", "B"]}
@@ -315,7 +315,7 @@ def test_group_bus_becomes_signal_harness():
 
 
 def test_delphiscript_comments_and_strings_close():
-    """A '}' inside a { } comment ends it early (c64: '{10GbE}' in a comment -> 'Unterminated string' in
+    """A '}' inside a { } comment ends it early ('{abc}' in a comment -> 'Unterminated string' in
     Altium, nothing built); a string must close on its own line."""
     bad = []
     for f in sorted((ROOT / "convi" / "altium").glob("*.pas")):
@@ -372,26 +372,26 @@ def test_designer_model_names_find_the_kicad_package():
     from convi.models3d import nearest_std_names
     lib = [x.lower() for x in ["SOT-23-6", "SOT-23", "D_SOD-523", "USON-10_2.5x1.0mm_P0.5mm", "C_0603_1608Metric",
                                "QFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm", "QFN-16-1EP_4x4mm_P0.65mm_EP2.7x2.7mm_ThermalVias",
-                               "L_Coilcraft_XAL5030"]]
+                               "L_Coilcraft_XAL4040"]]
     assert nearest_std_names("sot23-6", lib) == ["sot-23-6"]
     assert nearest_std_names("SOD523F", lib) == ["d_sod-523"]
     assert nearest_std_names("USON-10_2.5x1mm_P0.5mm", lib) == ["uson-10_2.5x1.0mm_p0.5mm"]
     assert nearest_std_names("C_0603_1608Metric_EIA", lib) == ["c_0603_1608metric"]
     assert nearest_std_names("QFN-16-1EP_4x4mm_P0.65mm", lib) == ["qfn-16-1ep_4x4mm_p0.65mm_ep2.1x2.1mm"]
-    assert nearest_std_names("L_Coilcraft-XAL5030", lib) == ["l_coilcraft_xal5030"]
-    assert nearest_std_names("VQFN-24", lib) == [] and nearest_std_names("MODULE_VENDOR_SOM-NX", lib) == []
+    assert nearest_std_names("L_Coilcraft-XAL4040", lib) == ["l_coilcraft_xal4040"]
+    assert nearest_std_names("VQFN-24", lib) == [] and nearest_std_names("MODULE_VENDOR_X", lib) == []
 
 
 def test_kicad_drc_exclusions_name_the_part_pairs():
     from types import SimpleNamespace as NS
     from convi.pipeline import _kicad_excluded_pairs
-    fps = [NS(ref="J11", uuid="f1", path="", pads=[NS(uuid="p1", number="")]),
-           NS(ref="J7", uuid="f2", path="", pads=[NS(uuid="p2", number="MP1")]),
+    fps = [NS(ref="J1", uuid="f1", path="", pads=[NS(uuid="p1", number="")]),
+           NS(ref="J2", uuid="f2", path="", pads=[NS(uuid="p2", number="MP1")]),
            NS(ref="R1", uuid="f3", path="", pads=[NS(uuid="p3", number="1")])]
     data = {"board": {"design_settings": {"drc_exclusions": [
-        ["hole_clearance|145249000|81350000|p2|p1", ""], "courtyards_overlap|1|2|f1|f3"]}}}
+        ["hole_clearance|1000000|2000000|p2|p1", ""], "courtyards_overlap|1|2|f1|f3"]}}}
     pcbc = NS(project=NS(data=data), b=NS(footprints=fps), symbol_of={})
-    assert _kicad_excluded_pairs(pcbc) == {frozenset(("J11", "J7"))}
+    assert _kicad_excluded_pairs(pcbc) == {frozenset(("J1", "J2"))}
 
 
 def test_units_from_different_symbol_copies_make_one_part():
@@ -426,9 +426,9 @@ def test_local_label_named_like_a_global_label_becomes_a_port():
     from convi.convert.sch_convert import SchConverter
     from convi.kicad.common import Issues, TextEffects
     from convi.kicad.sch import Label, Schematic, Wire
-    sch = Schematic(path=Path("usb.kicad_sch"))
+    sch = Schematic(path=Path("sub.kicad_sch"))
     te = TextEffects()
-    sch.labels = [Label("label", "~{PDC_CS}", (0, 0), 0, te), Label("global_label", "~{PDC_CS}", (50, 0), 0, te,
+    sch.labels = [Label("label", "~{MY_CS}", (0, 0), 0, te), Label("global_label", "~{MY_CS}", (50, 0), 0, te,
                                                                      shape="output"),
                   Label("label", "ONLY_LOCAL", (0, 10), 0, te)]
     sc = SchConverter.__new__(SchConverter)
@@ -469,6 +469,116 @@ def test_footprint_graphics_drawn_twice_are_placed_once():
     out = c._fp_shapes(FP())
     assert sum(1 for s in out if s.layer == "User.9") == 1 and sum(1 for s in out if s.layer == "F.Cu") == 2
     assert c.dup_graphics == 1
+
+
+def test_custom_pad_copper_of_a_bottom_footprint_is_mirrored_back():
+    # the custom copper of this made-up part covers y -2 .. 3 of the footprint, on one side of its anchor.
+    # KiCad stores the pad at (-2, 3), 180 deg, primitives flipped.
+    from types import SimpleNamespace
+    from convi.convert.pcb_convert import PcbConverter
+    c = PcbConverter.__new__(PcbConverter)
+    pts = [(-4.0, 0.0), (0.0, 0.0), (0.0, 5.0), (-4.0, 5.0)]
+    pad = SimpleNamespace(primitives=[SimpleNamespace(kind="poly", width=0.0, pts=pts, fill=True)])
+
+    def lib_box(flipped):
+        # pad-local -> library frame as _emit_pad does it (180 deg)
+        poly = [(-2.0 - x, -y) for x, y in c._custom_pad_polys(pad, flipped)[0]]
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        return [round(v, 3) for v in (min(xs), min(ys), max(xs), max(ys))]
+    # library y of a bottom footprint = KiCad's stored local y, anchor at 3
+    x1, y1, x2, y2 = lib_box(True)
+    assert (x1, x2) == (-2.0, 2.0)
+    assert (round(3 + y1, 3), round(3 + y2, 3)) == (-2.0, 3.0)
+    # a top-side footprint is unchanged: y is only turned to Altium's y-up
+    assert c._custom_pad_polys(pad)[0] == [(x, -y) for x, y in pts]
+
+
+def _pcbdoc_record(data: bytes, kind: int = 4) -> bytes:
+    import struct
+    return bytes([kind]) + struct.pack("<I", len(data)) + data
+
+
+def test_pcbdoc_layers_above_mechanical_16_are_told_apart():
+    import struct
+    from convi.altium.pcbdoc_read import _objects, _track, layer_code
+    assert [layer_code(n) for n in (1, 2, 32, 33, 57, 72)] == ["T", "M1", "B", "TO", "MECH1", "MECH16"]
+    # Altium keeps the legacy byte 72 for every layer above 16; the V7 id names the real one
+    assert layer_code(72, 0x01020010) == "MECH16" and layer_code(72, 0x01020011) == "MECH17"
+    d = bytes([72]) + bytes(12) + struct.pack("<5i", 1, 2, 3, 4, 5) + bytes(8) + struct.pack("<I", 0x01020014) + bytes(4)
+    assert [_track(x) for x in _objects(_pcbdoc_record(d) * 2)] == [("MECH20", 1, 2, 3, 4, 5)] * 2
+
+
+def test_builder_does_not_fold_high_mechanical_layers_into_16():
+    src = (ROOT / "convi/altium/builder_pcb.pas").read_text(encoding="utf-8")
+    body = src[src.index("function LayerOf"):src.index("function NetOf")]
+    assert "n := 16" not in body and "ILayer.MechanicalLayer(n)" in body
+
+
+def _shape_check_board():
+    """A bottom-side part with custom copper and a drawing on a layer above Mechanical 16, as parsed from KiCad."""
+    from types import SimpleNamespace as NS
+    from convi.altium.ir import mm
+    from convi.convert.pcb_convert import PcbConverter
+    from convi.kicad.pcb import Shape
+    c = PcbConverter.__new__(PcbConverter)
+    pad = NS(shape="custom", layers=["B.Cu"], offset=(0.0, 0.0), pos=(50.0, 20.0), angle=180.0, size=(1e-6, 1e-6),
+             primitives=[NS(kind="poly", width=0.0, fill=True, pts=[(-2, 0), (2, 0), (2, 5), (-2, 5)])])
+    fp = NS(ref="Q1", pads=[pad], shapes=[Shape("line", "User.9", 0.1, pts=[(90, 10), (91, 10)])])
+    c.b = NS(footprints=[fp], shapes=[])
+    c.ox, c.oy = 100.0, 300.0
+    c.designator = lambda f: f.ref
+    c.lm = NS(code={"B.Cu": "B", "User.9": "MECH18"}, is_copper_code=lambda code: code == "B")
+    box = lambda x1, y1, x2, y2: [(mm(x + 100), mm(300 - y)) for x, y in ((x1, y1), (x2, y1), (x2, y2), (x1, y2))]
+    return c, box, mm
+
+
+def test_shape_check_finds_mirrored_copper_and_wrong_layers():
+    from convi.altium.pcbdoc_read import Prims
+    from convi.pcbcheck import PcbCheck, check_shapes
+    c, box, mm = _shape_check_board()
+    line = (mm(190), mm(290), mm(191), mm(290), mm(0.1))
+    good = Prims(tracks=[("MECH18", *line)], regions=[("B", "Q1", False, False, box(48, 15, 52, 20))])
+    r = check_shapes(c, good, PcbCheck())
+    assert (r.shapes_total, r.drawings_total, r.shapes_missing, r.drawings_missing) == (1, 1, [], [])
+    assert "pad copper shapes 1/1, drawings 1/1" in r.summary()
+    # the two errors this check is for: copper on the wrong side of the anchor, layers above 16 merged
+    bad = Prims(tracks=[("MECH16", *line)], regions=[("B", "Q1", False, False, box(48, 20, 52, 25))])
+    r = check_shapes(c, bad, PcbCheck())
+    assert [(x[0], x[1]) for x in r.shapes_missing] == [("Q1", "B.Cu")]
+    assert r.drawings_missing == [("Q1", "User.9", "line", "MECH16")]
+    # a line joined with its neighbours (merge_fp_lines) is not a difference
+    joined = Prims(tracks=[("MECH18", mm(189), mm(290), mm(195), mm(290), mm(0.1))], regions=good.regions)
+    assert not check_shapes(c, joined, PcbCheck()).drawings_missing
+
+
+def test_shorts_with_a_parts_own_copper_are_told_from_real_ones():
+    from convi.altium.pcbdoc_read import Prims
+    from convi.pcbcheck import own_copper_shorts
+    mil = 10000
+    sq = lambda a, b: [(a * mil, a * mil), (b * mil, a * mil), (b * mil, b * mil), (a * mil, b * mil)]
+    prims = Prims(regions=[("B", "Q1", False, False, sq(100, 200)), ("B", "Q2", False, False, sq(180, 300))])
+    line = ("Short-Circuit Constraint: Between Pad {}(1.5mil,2mil) on Bottom Layer And Region (0 hole(s)) Bottom Layer "
+            "Location : [X = {}mil][Y = {}mil]")
+    own = line.format("Q1-D", 150, 150)
+    # another part's pad, a place where two parts' copper overlaps, and a short between two pads
+    real = [line.format("J1-1", 150, 150), line.format("Q1-D", 190, 190),
+            "Short-Circuit Constraint: Between Pad A-1(1mil,2mil) on TOP And Pad B-1(1mil,2mil) on TOP "
+            "Location : [X = 150mil][Y = 150mil]"]
+    assert own_copper_shorts([own] + real, prims) == [own]
+
+
+def test_chamfered_pad_of_a_bottom_footprint_is_mirrored_back():
+    from types import SimpleNamespace as NS
+    from convi.convert.pcb_convert import PcbConverter
+    c = PcbConverter.__new__(PcbConverter)
+    pad = NS(shape="rect", size=(2.0, 1.0), rr_ratio=0.0, chamfer={"top_left"}, chamfer_ratio=0.25, delta=(0, 0),
+             local_pos=(0.0, 0.0), angle=0.0)
+    # KiCad stores the corner as seen on the board (y down); the library frame of a flipped part is y = KiCad's y
+    cut = lambda pts: {(sx, sy) for sx in (-1, 1) for sy in (-1, 1)
+                       if not any(abs(x - sx * 393701) < 9 and abs(y - sy * 196850) < 9 for x, y in pts)}
+    A = lambda p: (0, 0)
+    assert cut(c._pad_outline(NS(flipped=False, angle=0.0), pad, A)) == {(-1, 1)}
+    assert cut(c._pad_outline(NS(flipped=True, angle=0.0), pad, A)) == {(-1, -1)}
 
 
 def test_negated_mixed_condition_splits_into_rules():

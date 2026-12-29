@@ -246,7 +246,7 @@ def has_fn(node, names) -> bool:
 
 # KiCad's area functions test a zone by its fill (pcbexpr isInsideArea: an unfilled zone is in no area), and
 # the filler works on unfilled zones: a rule built on insideArea()/intersectsArea()/enclosedByArea() never
-# shapes a zone fill (seen on a test board: a zone poured 4.5 mm from another by the class rule, not the 6.4 mm
+# shapes a zone fill (seen on a test board: a zone poured at the distance of the class rule, not of the
 # area rule, though its fill lies in both rule areas)
 AREA_FNS = ("insideArea", "intersectsArea", "enclosedByArea")
 NOT_POUR = "not (IsPolygon or InPolygon)"

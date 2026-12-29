@@ -21,7 +21,7 @@ end;
 procedure Body;
 var D, B, It, O, C: Variant; Lst, Cp: TInterfaceList; i, best: Integer; P: String;
 begin
-  P := '%OUT%\batch\One-Air-Max\One-Air-Max.PcbDoc';
+  P := '%OUT%\batch\board\board.PcbDoc';
   D := Client.OpenDocument('PCB', P);
   D.SetModified(False);
   Client.CloseDocument(D);

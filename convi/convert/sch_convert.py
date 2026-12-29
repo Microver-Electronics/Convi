@@ -61,7 +61,7 @@ def overbar(text: str) -> str:
 
 
 def plain_markup(text: str) -> str:
-    """KiCad subscript / superscript markup ('20mV_{p-p}', 'V_{ACT}') as plain text: Altium texts and pin
+    """KiCad subscript / superscript markup ('20mV_{p-p}', 'V_{IN}') as plain text: Altium texts and pin
     names have neither, and the braces would show."""
     return re.sub(r"([_^])\{([^{}]*)\}", r"\1\2", text or "")
 
@@ -71,8 +71,8 @@ _GROUP_BRACE = re.compile(r"(?<![_^~])\{")
 
 def split_group_bus(text: str):
     """KiCad group bus name 'PREFIX{ALIAS or MEMBERS}' -> (prefix, inner) or None.  Braces of text markup
-    ('V_{FAN}', '~{CE}', 'PCIe_{x4}') are not group braces; the group brace is the last one that is not
-    markup and the name ends with its closing brace ('PCIe_{x4}{PCIe}' -> ('PCIe_{x4}', 'PCIe'))."""
+    ('V_{IN}', '~{CE}', 'BUS_{x2}') are not group braces; the group brace is the last one that is not
+    markup and the name ends with its closing brace ('BUS_{x2}{DATA}' -> ('BUS_{x2}', 'DATA'))."""
     t = text or ""
     if not t.endswith("}"):
         return None
@@ -271,7 +271,7 @@ class SchConverter:
             labels stay POWER PORTS and the scope stays Hierarchical (the only exact mapping).  KiCad
             names a net after its hierarchical label when no local label is on it, so ports name nets
             here too (AllowPortNetNames=1; net labels still win, as KiCad's local labels do).  Without
-            it Altium gives such nets NetR32_2-style names (e.g. TACH, ISENSE...).  Verified in
+            it Altium gives such nets NetR32_2-style names.  Verified in
             Altium; AllowSheetEntryNetNames is not needed.
         """
         hier = any(lb.kind == "hierarchical_label" for s in self.cache.values() for lb in s.labels) or \
@@ -397,9 +397,9 @@ class SchConverter:
         return done
 
     def plan_local_net_names(self, net_names) -> dict:
-        """KiCad keeps two local nets with the same label apart by their sheet path ('/Left Board/SDA',
-        '/Right Board/SDA'); Altium joins nets of the same name across sheets (seen on a two-board panel: 44 nets
-        of the left and right board shorted, on the board too).  When the KiCad nets have such a collision,
+        """KiCad keeps two local nets with the same label apart by their sheet path ('/Sheet A/SDA',
+        '/Sheet B/SDA'); Altium joins nets of the same name across sheets (seen with two circuits on one panel:
+        their nets were shorted, on the board too).  When the KiCad nets have such a collision,
         Altium's 'Append sheet number to local nets' keeps them apart ('SDA_3', 'SDA_6'); every local
         net then carries its sheet number, so it is only switched on when needed.  Verified in Altium
         2026-11-19 (Name nets hierarchically did not separate them)."""
@@ -688,8 +688,8 @@ class SchConverter:
                 ir.cmd("S_TEXTFRAME", x1=float(min(a[0], b[0])), y1=float(min(a[1], b[1])),
                        x2=float(max(a[0], b[0])), y2=float(max(a[1], b[1])), text=frame_text(overbar(plain_markup(sh.text))), border=1,
                        part=part, mode=mode, **self._text_kw(sh.effects))
-        # KiCad never connects a no_connect pin, even one stacked on other pins (ESP32-C6-MINI-1: seven NC
-        # pins on one spot stay seven unconnected nets); Altium joins every pin on one spot. Such stacked NC
+        # KiCad never connects a no_connect pin, even one stacked on other pins (several NC
+        # pins on one spot stay as many unconnected nets); Altium joins every pin on one spot. Such stacked NC
         # pins (all but the one shown) become Altium hidden pins without a net, which connect to nothing.
         stacks: dict = {}
         for pin in ls.pins:
@@ -706,7 +706,7 @@ class SchConverter:
 
     def _stacked_apart(self, ls: LibSymbol, ref: str | None = None) -> set:
         """Numbers of stacked pins (same spot, unit and body style) that KiCad keeps apart: on the board each
-        pad of the stack has its own 'unconnected-' net (e.g. a connector's 5V pins A21 / B1, or one of
+        pad of the stack has its own 'unconnected-' net (e.g. two supply pins of a connector, or one of
         several ESD diodes whose other copies are wired).  Altium joins pins on one spot, which would make one net of them.
         With ref: that placed part (SchDoc); without: only what holds for every part of the symbol (SchLib)."""
         if self._apart is None:
@@ -1240,7 +1240,7 @@ class SchConverter:
         # text is justified to: KiCad's IsHorizJustifyFlipped() tests LEFT with
         # center < pos and RIGHT with center > pos, i.e. the same transformed direction.
         # (Testing RIGHT with the negated vector swapped every right/bottom-justified field
-        # of an unrotated symbol, e.g. R706 drawn over its own body.)
+        # of an unrotated symbol, which was then drawn over the symbol's body.)
         if hj in ("left", "right"):
             d = tr(dirv)
             flipped = (d[1] > 0) if draw == 90 else (d[0] < 0)
@@ -1333,7 +1333,7 @@ class SchConverter:
         elif lb.kind == "hierarchical_label":
             hp = self._harness_plan(inst.sch)
             if id(lb) in hp["ports"]:
-                # named like the member net labels' prefix ('PCIe_{x4}.TX0+'): Altium names a harness member
+                # named like the member net labels' prefix ('BUS_{x2}.D0'): Altium names a harness member
                 # net <port>.<entry>, so the two agree (no 'Nets with multiple names')
                 name, ht = hp["ports"][id(lb)]
                 self._emit_port(ir, x, y, self.subst(unescape_name(name), inst), a, lb.shape, tkw, htype=ht)
@@ -1410,7 +1410,7 @@ class SchConverter:
 
         An Altium port connects at BOTH ends, a KiCad label only at its anchor.  A port whose far
         end lands on a wire, pin, label or another port joins two KiCad nets (seen on a test
-        board: USB_D_N joined VBUS, GREEN joined BLUE).  _emit_port sizes every port so that only its
+        board).  _emit_port sizes every port so that only its
         anchor end touches anything.
         """
         sch = inst.sch
@@ -1568,12 +1568,12 @@ class SchConverter:
 
     # -- group buses -> signal harnesses
     def _harness_plan(self, sch) -> dict:
-        """KiCad group buses ('Ethernet_P0{10GbE}', members joined by name across sheets) as Altium signal
+        """KiCad group buses ('BUS{DATA}', members joined by name across sheets) as Altium signal
         harnesses (Altium buses only bundle numbered nets).  Per bus network that carries a group
         hierarchical label (sub-sheet) or only group sheet pins (parent sheet):
           * the vertical bus run with the bus entries becomes a harness connector: its entries sit on the
             member wires' ends (the bus entries' far ends), named after the member labels on those wires
-            ('Ethernet_P0.D1+' -> 'D1+'), its harness connection on the bus run where the rest of the bus
+            ('BUS.D1' -> 'D1'), its harness connection on the bus run where the rest of the bus
             leaves; the other bus segments become signal harness lines;
           * the label becomes a port named after the group prefix, the sheet pins sheet entries of that
             name, both of the harness type (the bus alias).

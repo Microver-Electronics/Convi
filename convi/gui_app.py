@@ -153,6 +153,10 @@ def parse_metrics(stats: dict) -> list[tuple[str, int, int | None, bool]]:
     if m:
         a, b = int(m.group(1)), int(m.group(2))
         tiles.append(("Pads in place", a, b, a == b))
+    m = re.search(r"pad copper shapes (\d+)/(\d+), drawings (\d+)/(\d+)", get("pcb_check"))
+    if m:
+        a, b = int(m.group(1)) + int(m.group(3)), int(m.group(2)) + int(m.group(4))
+        tiles.append(("Shapes in place", a, b, a == b))
     eco = get("eco_preview")
     nums = re.findall(r"(?:add|remove|re-link|footprint|pad-net) (\d+)", eco)
     if nums:
@@ -257,14 +261,15 @@ def page_header(parent, step, title, subtitle=""):
 
 
 class Tile(ctk.CTkFrame):
-    def __init__(self, parent, title, value="", total=None, color=TXT):
+    def __init__(self, parent, title, value="", total=None, color=TXT, compact=False):
         super().__init__(parent, fg_color=CARD, border_color=LINE, border_width=1, corner_radius=12)
-        label(self, title, 12, MUTED).pack(anchor="w", padx=16, pady=(12, 0))
+        pad, big, small = (8, 17, 11) if compact else (16, 24, 15)    # compact: more than five tiles in a row
+        label(self, title, 11 if compact else 12, MUTED).pack(anchor="w", padx=pad, pady=(12, 0))
         row = ctk.CTkFrame(self, fg_color="transparent")
-        row.pack(anchor="w", padx=16, pady=(0, 12))
-        label(row, str(value), 24, color, "bold", height=34).pack(side="left")
+        row.pack(anchor="w", padx=pad, pady=(0, 12))
+        label(row, str(value), big, color, "bold", height=34).pack(side="left")
         if total is not None:
-            label(row, f" / {total}", 15, DIM, height=34).pack(side="left", pady=(6, 0))
+            label(row, f" / {total}", small, DIM, height=34).pack(side="left", pady=(6 if not compact else 3, 0))
 
 
 class StepItem(ctk.CTkFrame):
@@ -1388,8 +1393,8 @@ class App(ctk.CTk):
         tiles = parse_metrics(res.stats)
         for i, (t, v, tot, ok) in enumerate(tiles):
             self.res_tiles.grid_columnconfigure(i, weight=1, uniform="rt")
-            Tile(self.res_tiles, t, v, tot, TXT if ok else AMBER).grid(row=0, column=i, sticky="nsew",
-                                                                      padx=(0 if i == 0 else 6, 0))
+            Tile(self.res_tiles, t, v, tot, TXT if ok else AMBER, compact=len(tiles) > 5).grid(
+                row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 6, 0))
         counts = {"err": n_err, "warn": sum(i.level == "warning" for i in res.issues.items),
                   "info": sum(i.level == "info" for i in res.issues.items)}
         for k, (f, n, col) in self.res_groups.items():
