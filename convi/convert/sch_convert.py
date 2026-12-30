@@ -183,6 +183,8 @@ class SchConverter:
         self.global_labels = global_labels          # auto / power / port (resolved in load())
         self.hierarchy_mode = 2
         self.allow_port_net_names = False
+        self.schematic_classes: set = set()   # net classes written into the sheets (directive labels)
+        self.rail_labels: set = set()         # global label names written as power ports although the rest are ports
         self.append_sheet_numbers = False     # PrjPcb AppendSheetNumberToLocalNets (see plan_local_net_names)
         # sheet templates (.SchDot): one customer family, the smallest size the sheet fits on
         # (not below template_min).  Used templates are copied into the output project (the
@@ -267,6 +269,8 @@ class SchConverter:
             is Automatic (ports present -> flat: ports global, net labels local) or Flat when the
             design has no port at all (Automatic would then make net labels global).  Ports must
             name nets (AllowPortNetNames=1) so net names stay the KiCad names.
+            A global label named like a power symbol (GND, +3V3) becomes a power port as well: KiCad
+            joins the two, Altium keeps a port and a power port of one name as two nets.
           * hierarchical labels / sheet pins used -> ports are needed for the sheet pins, so global
             labels stay POWER PORTS and the scope stays Hierarchical (the only exact mapping).  KiCad
             names a net after its hierarchical label when no local label is on it, so ports name nets
@@ -276,7 +280,8 @@ class SchConverter:
         """
         hier = any(lb.kind == "hierarchical_label" for s in self.cache.values() for lb in s.labels) or \
             any(sh.pins for s in self.cache.values() for sh in s.sheets)
-        has_global = any(lb.kind == "global_label" for s in self.cache.values() for lb in s.labels)
+        global_names = {unescape_name(lb.text) for s in self.cache.values() for lb in s.labels
+                        if lb.kind == "global_label"}
         mode = self.global_labels
         if mode == "auto":
             mode = "power" if hier else "port"
@@ -286,16 +291,38 @@ class SchConverter:
                                     "ports instead")
             mode = "power"
         self.global_labels = mode
-        self.hierarchy_mode = (0 if has_global else 1) if mode == "port" else 2  # Automatic/Flat, Hierarchical
+        self.rail_labels = global_names & self._power_symbol_names() if mode == "port" else set()
+        if self.rail_labels:
+            nm = sorted(self.rail_labels)
+            self.issues.info("sch", f"{len(nm)} net name(s) are used by global labels and by power symbols "
+                                    f"({', '.join(nm[:6])}{' ...' if len(nm) > 6 else ''}): KiCad joins them, an "
+                                    "Altium port never joins a power port, so these labels are power ports too")
+        has_port = bool(global_names - self.rail_labels)
+        self.hierarchy_mode = (0 if has_port else 1) if mode == "port" else 2  # Automatic/Flat, Hierarchical
         self.allow_port_net_names = True
         self.issues.info("sch", "KiCad global labels -> " + ("ports" if mode == "port" else "power ports")
                          + ", net identifier scope " + {0: "Automatic", 1: "Flat", 2: "Hierarchical"}[
                              self.hierarchy_mode])
 
+    def _power_symbol_names(self) -> set:
+        """Net names of the power symbols that become power ports (as _emit_power writes them)."""
+        names = set()
+        for inst in self.instances:
+            for sym in inst.sch.symbols:
+                ls = self._lib_for(inst.sch, sym)
+                if ls is None or ls.power == "local":
+                    continue
+                if not (ls.power or self._is_legacy_power(ls, self._sym_ref_unit(inst, sym)[0])):
+                    continue
+                value = unescape_name(sym.field("Value") or ls.field_value("Value") or ls.name)
+                if not ls.name.upper().startswith("PWR_FLAG") and value.upper() != "PWR_FLAG":
+                    names.add(self.subst(value, inst))
+        return names
+
     def _snap_off_grid(self, sch: Schematic) -> list:
         """Move symbols whose pins are off the 50 mil (1.27 mm) grid onto it, with the wire ends, labels,
         junctions and no-connect flags on those pins.  KiCad accepts them (e.g. a TestPoint_Small on a
-        wire at x = 100.3633 mm), Altium's ERC reports every one as an off-grid object.  Only a move that
+        wire at x = 50.84 mm), Altium's ERC reports every one as an off-grid object.  Only a move that
         keeps each wire on its own line is made, so no connection changes; anything else stays put."""
         G = 1.27
 
@@ -1232,7 +1259,9 @@ class SchConverter:
         def tr(v):
             return t[0] * v[0] + t[1] * v[1], t[2] * v[0] + t[3] * v[1]
 
-        rad = math.radians(ang)
+        # the stored angle, not `ang`: KiCad draws a field at 180/270 deg upright (as 0/90) but still
+        # justifies it towards the side its stored angle points to
+        rad = math.radians(int(round(f.angle)) % 360)
         dirv = (math.cos(rad), -math.sin(rad))       # reading direction (Y down)
         downv = (math.sin(rad), math.cos(rad))       # text "down" direction
         # A justification is flipped when the symbol transform reverses the text's reading
@@ -1293,6 +1322,11 @@ class SchConverter:
         return "bar"
 
     # -- labels
+    def _emit_rail(self, ir, x, y, text, angle, tkw):
+        """A label on a supply net as a power port in the style of the net's power symbols."""
+        ir.cmd("POWER", x=x, y=y, text=text, style=self._house_power_style(text),
+               orient={0: 0, 90: 1, 180: 2, 270: 3}.get(angle, 0), show=1, **tkw)
+
     def _emit_label(self, ir, inst, lb: Label, P):
         x, y = P(lb.pos)
         text = self.subst(unescape_name(lb.text), inst)
@@ -1318,13 +1352,18 @@ class SchConverter:
                     else:
                         continue
                     break
-                self._emit_port(ir, x, y, text, a, twin, tkw)
+                if unescape_name(lb.text) in self.rail_labels:
+                    self._emit_rail(ir, x, y, text, a, tkw)
+                else:
+                    self._emit_port(ir, x, y, text, a, twin, tkw)
                 return
             # KiCad label spin: 0 right, 90 up, 180 left, 270 down; anchor at text start on the wire
             orient, just = {0: (0, 0), 90: (1, 0), 180: (0, 2), 270: (1, 2)}.get(a, (0, 0))
             ir.cmd("NETLABEL", x=x, y=y, text=text, orient=orient, just=just, **tkw)
         elif lb.kind == "global_label":
-            if self.global_labels == "port":
+            if unescape_name(lb.text) in self.rail_labels:
+                self._emit_rail(ir, x, y, text, a, tkw)
+            elif self.global_labels == "port":
                 self._emit_port(ir, x, y, text, a, lb.shape, tkw)
             else:
                 # KiCad global label at 0 deg extends to the right of its connection point
@@ -1342,6 +1381,7 @@ class SchConverter:
         elif lb.kind == "directive_label":
             nc = next((f.value for f in lb.fields if f.name.lower() in ("netclass", "net class")), "")
             if nc:
+                self.schematic_classes.add(nc)
                 ir.cmd("PARAMSET", x=x, y=y, name="ClassName", value=nc, orient={0: 0, 90: 1, 180: 2, 270: 3}.get(a, 0))
             else:
                 self.issues.info("sch", "Directive labels without a net class are not converted")

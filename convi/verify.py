@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent / "altium"
 class AltiumNetlist:
     nets: dict = field(default_factory=dict)         # name -> set((des, pin))
     pin_net: dict = field(default_factory=dict)      # (des, pin) -> name
+    pin_piece: dict = field(default_factory=dict)    # (des, pin) -> number of the compiled net (names can repeat)
     components: dict = field(default_factory=dict)   # des -> (uid_path, footprint)
     pcb_components: dict = field(default_factory=dict)   # des -> (uid_path, pattern, kind)
     pcb_pad_net: dict = field(default_factory=dict)      # (des, pad) -> net
@@ -56,6 +57,7 @@ def compile_and_dump(prj: Path, work: Path, x2=None, timeout=1800, pcb: Path | N
     nl = AltiumNetlist(log=log.read_text(encoding="utf-8", errors="replace") if log.exists() else "")
     if not out.exists():
         return nl
+    piece = 0
     for ln in _unesc(out.read_text(encoding="utf-8", errors="replace")).splitlines():
         parts = ln.split("\t")
         if parts[0] == "N" and len(parts) >= 3:
@@ -66,7 +68,9 @@ def compile_and_dump(prj: Path, work: Path, x2=None, timeout=1800, pcb: Path | N
                     d, p = item.split("\x01", 1)
                     pins.add((d, p))
                     nl.pin_net[(d, p)] = name
-            nl.nets[name] = pins
+                    nl.pin_piece[(d, p)] = piece
+            piece += 1
+            nl.nets[name] = nl.nets.get(name, set()) | pins
         elif parts[0] == "C" and len(parts) >= 3:
             path, _, uid = parts[2].partition("|")
             segs = [x for x in path.split("\\") if x]
@@ -103,6 +107,7 @@ class Comparison:
     pins_total: int = 0
     pins_ok: int = 0
     shorts: dict = field(default_factory=dict)       # Altium net -> sorted KiCad nets it joins (must be empty)
+    split: dict = field(default_factory=dict)        # KiCad net -> number of Altium nets of one name it is in
     renamed: dict = field(default_factory=dict)      # named KiCad net -> different Altium name
     named_total: int = 0
 
@@ -176,6 +181,18 @@ def compare(board, nl: AltiumNetlist, ref_of: dict | None = None, sheet_suffix: 
         pins = kicad_nets[kn]
         if Counter(nl.pin_net.get(p) for p in pins).most_common(1)[0][1] == len(pins):
             cmp.nets_ok -= 1
+    # One KiCad net in several Altium nets of the same name (a port and a power port 'GND' stay two nets):
+    # the names agree, so the per-pin check above cannot see it, but Update PCB would take the net off pads.
+    for kn, pins in kicad_nets.items():
+        by_name: dict[str, set] = defaultdict(set)
+        for p in pins:
+            if p in nl.pin_piece:
+                by_name[nl.pin_net[p]].add(nl.pin_piece[p])
+        n = max((len(v) for v in by_name.values()), default=0)
+        if n > 1:
+            cmp.split[kn] = n
+            if all(nl.pin_net.get(p) == cmp.net_map.get(kn) for p in pins):
+                cmp.nets_ok -= 1
     # a net the designer named in KiCad keeps that name in Altium (a local label's sheet path
     # '/Sheet A/NET_1' becomes 'NET_1'); KiCad's automatic names may change freely
     for kn, an in cmp.net_map.items():

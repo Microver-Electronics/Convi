@@ -151,6 +151,8 @@ class PcbConverter:
         self.lm = LayerMap(board, issues)
         self.netmap = net_name_map or {}
         self.netclasses = netclasses or []
+        self.board_net_classes: set = set()    # net classes and number of pairs written (rules.RuleBuilder)
+        self.board_diff_pairs = 0
         self.rules = design_rules
         self.text_vars = text_vars or {}
         self.lib_name = lib_name

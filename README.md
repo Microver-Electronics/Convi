@@ -154,7 +154,7 @@ convi --version
 | Convert option | Description |
 |---|---|
 | `-y, --yes` | Do not ask questions (otherwise Convi asks for missing 3D models) |
-| `--global-labels auto\|power\|port` | How KiCad global labels are converted. `auto` (default): ports, or power ports when the design uses hierarchical sheet pins |
+| `--global-labels auto\|power\|port` | How KiCad global labels are converted. `auto` (default): ports (power ports for names that a power symbol uses too), or all power ports when the design uses hierarchical sheet pins |
 | `--sheet-template auto\|none\|CUSTOMER\|FILE.SchDot` | Draw sheets on your Altium templates (see [Sheet templates](#sheet-templates)) |
 | `--placeholder-bodies` | Grey box bodies for parts whose 3D model is missing (never for test points, fiducials, mounting holes, DNP or BOM-excluded parts) |
 | `--no-teardrops` | Skip KiCad teardrop areas (default: converted to copper regions) |

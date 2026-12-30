@@ -418,6 +418,8 @@ class RuleBuilder:
             used.add(k)
             self.pairs.append((k, p, n))
             ir.cmd("DIFFPAIR", name=k, p=self.netmap[p], n=self.netmap[n])
+        self.conv.board_net_classes = set(self.created_classes)
+        self.conv.board_diff_pairs = len(self.pairs)
 
         kinds = ["clearance", "width", "vias", "diffpair", "polyconnect", "holesize", "holetohole", "annular",
                  "maskexp", "pasteexp", "sliver", "silkmask", "silksilk", "compclear", "outline", "creepage", "short"]

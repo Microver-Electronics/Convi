@@ -104,7 +104,7 @@ def customers(folder: Path | None) -> list[str]:
 
 
 def auto_customer(project_name: str, folder: Path | None) -> str | None:
-    """The customer whose name appears in the project name (HW_ACME_WIDGET_R3 -> Acme);
+    """The customer whose name appears in the project name (ACME_WIDGET -> Acme);
     the longest one wins when several do."""
     pk = _key(project_name)
     hits = [c for c in customers(folder) if _key(c) and _key(c) in pk]

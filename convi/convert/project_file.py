@@ -27,6 +27,23 @@ KICAD_PIN_MAP_DEFAULT = [
     [0, 2, 1, 1, 0, 0, 1, 0, 2, 0, 0, 2], [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]]
 
 
+# Project Options > Comparator: how many difference types Altium writes, and the ones off by default.
+_DIFF_TYPES = 74
+_DIFF_OFF = {44}                 # Changed Net Colors
+_DIFF_BOARD_CLASSES = {6, 32}    # Extra Net Classes, Extra Differential Pairs
+
+
+def difference_levels(keep_board_classes: bool) -> list[str]:
+    """[Difference Levels] with the net classes and differential pairs that exist only on the board left alone.
+
+    KiCad keeps them in the project file, not in the schematic: with Altium's defaults Design > Update PCB
+    deletes them, and the rules scoped to them stop working.  Empty (Altium's defaults) when not needed."""
+    if not keep_board_classes:
+        return []
+    off = _DIFF_OFF | _DIFF_BOARD_CLASSES
+    return ["[Difference Levels]"] + [f"Type{i}={0 if i in off else 1}" for i in range(1, _DIFF_TYPES + 1)] + [""]
+
+
 def erc_matrix(pin_map: list | None) -> list[str]:
     """Altium connection matrix that reports what KiCad's ERC reports.
 
@@ -58,9 +75,12 @@ def kicad_pin_map(pro: dict | None) -> list | None:
 def write_prjpcb(path: Path, schdocs: list[str], pcbdoc: str | None, schlib: str | None, pcblib: str | None,
                  parameters: dict | None = None, variants: list | None = None, hierarchy_mode: int = 2,
                  allow_port_net_names: bool = False, cross_refs: bool = False, erc_pin_map: list | None = None,
-                 append_sheet_numbers: bool = False, extra_docs: list[str] | None = None):
+                 append_sheet_numbers: bool = False, extra_docs: list[str] | None = None,
+                 single_pin_nets: bool = False, keep_board_classes: bool = False):
     """schdocs: file names, top sheet first.  variants: [(name, [(designator, uid_path)...])].
-    extra_docs: further project documents (the OutJob and Draftsman drawing of the manufacturing outputs)."""
+    extra_docs: further project documents (the OutJob and Draftsman drawing of the manufacturing outputs).
+    single_pin_nets: the board has KiCad's nets of unconnected pins; without it Update PCB deletes them.
+    keep_board_classes: see difference_levels()."""
     lines = [
         "[Design]",
         "Version=1.0",
@@ -80,7 +100,7 @@ def write_prjpcb(path: Path, schdocs: list[str], pcbdoc: str | None, schlib: str
         f"AllowPortNetNames={1 if allow_port_net_names else 0}",
         "AllowSheetEntryNetNames=0",
         f"AppendSheetNumberToLocalNets={1 if append_sheet_numbers else 0}",
-        "NetlistSinglePinNets=0",
+        f"NetlistSinglePinNets={1 if single_pin_nets else 0}",
         "DefaultConfiguration=Sources",
         "UserID=0xFFFFFFFF",
         "DefaultPcbProtel=1",
@@ -163,6 +183,7 @@ def write_prjpcb(path: Path, schdocs: list[str], pcbdoc: str | None, schlib: str
     lines.append("[ERC Connection Matrix]")
     lines += [f"L{i}={row}" for i, row in enumerate(erc_matrix(erc_pin_map), 1)]
     lines.append("")
+    lines += difference_levels(keep_board_classes)
     for i, (k, v) in enumerate((parameters or {}).items(), 1):
         lines += [f"[Parameter{i}]", f"Name={k}", f"Value={v}", ""]
     Path(path).write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")

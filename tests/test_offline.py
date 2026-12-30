@@ -230,24 +230,24 @@ def test_off_grid_symbol_moves_along_its_wire():
     tp = LibSymbol(lib_id="C:TP", pins=[LibPin(1, 1, "passive", "line", (0, 0), 90, 0, "1", "1")])
     r = LibSymbol(lib_id="D:R", pins=[LibPin(1, 1, "passive", "line", (0, 0), 90, 0, "1", "1")])
     sch = Schematic(path=Path("x.kicad_sch"), lib_symbols={"C:TP": tp, "D:R": r})
-    sym = SymbolInstance("C:TP", "", (100.3633, 72.39), 0, "", 1, 1, "u1")
-    sch.symbols = [sym, SymbolInstance("D:R", "", (40.0, 72.39), 0, "", 1, 1, "u2")]   # off grid, no wire
-    w1 = Wire("wire", [(96.52, 72.39), (100.3633, 72.39)], None)
-    w2 = Wire("wire", [(102.87, 72.39), (100.3633, 72.39)], None)
-    w3 = Wire("wire", [(100.3633, 72.39), (100.3633, 80.01)], None)      # T across: would leave it
+    sym = SymbolInstance("C:TP", "", (50.84, 25.4), 0, "", 1, 1, "u1")
+    sch.symbols = [sym, SymbolInstance("D:R", "", (40.0, 25.4), 0, "", 1, 1, "u2")]   # off grid, no wire
+    w1 = Wire("wire", [(45.72, 25.4), (50.84, 25.4)], None)
+    w2 = Wire("wire", [(55.88, 25.4), (50.84, 25.4)], None)
+    w3 = Wire("wire", [(50.84, 25.4), (50.84, 30.48)], None)      # T across: would leave it
     sch.wires = [w1, w2]
-    sch.junctions = [((100.3633, 72.39), 0.0)]
+    sch.junctions = [((50.84, 25.4), 0.0)]
     sc = SchConverter.__new__(SchConverter)
     sc.issues = Issues()
     done = sc._snap_off_grid(sch)
     assert [d[0] for d in done] == ["C:TP", "D:R"]
-    assert sym.pos == (100.33, 72.39) and w1.pts[1] == w2.pts[1] == (100.33, 72.39)
-    assert sch.junctions[0][0] == (100.33, 72.39)
-    sym.pos = (100.3633, 72.39)
-    w1.pts[1] = w2.pts[1] = (100.3633, 72.39)
+    assert sym.pos == (50.8, 25.4) and w1.pts[1] == w2.pts[1] == (50.8, 25.4)
+    assert sch.junctions[0][0] == (50.8, 25.4)
+    sym.pos = (50.84, 25.4)
+    w1.pts[1] = w2.pts[1] = (50.84, 25.4)
     sch.wires = [w1, w2, w3]
     sch.symbols = sch.symbols[:1]
-    assert sc._snap_off_grid(sch) == [] and sym.pos == (100.3633, 72.39)
+    assert sc._snap_off_grid(sch) == [] and sym.pos == (50.84, 25.4)
 
 
 def test_undefined_path_variable_falls_back_to_kicad_library_by_name(tmp_path):
@@ -276,14 +276,14 @@ def test_schematic_table_cells_and_markup():
     from convi.convert.sch_convert import plain_markup
     from convi.kicad.pcb import parse_table
     node = S.parse('(table (column_count 1) (border (external yes) (header yes) (stroke (width 0)))'
-                   ' (separators (rows yes) (cols yes) (stroke (width 0))) (column_widths 22.86)'
-                   ' (row_heights 3.81 6.35) (cells (table_cell "Requirements" (at 161.29 58.42 0)'
-                   ' (size 22.86 3.81) (span 1 1) (effects (font (size 1.27 1.27))))'
-                   ' (table_cell "Max ripple: 20mV_{p-p}" (at 161.29 62.23 0) (size 22.86 6.35) (span 1 1)'
+                   ' (separators (rows yes) (cols yes) (stroke (width 0))) (column_widths 20)'
+                   ' (row_heights 4 6) (cells (table_cell "Heading" (at 100 50 0)'
+                   ' (size 20 4) (span 1 1) (effects (font (size 1.27 1.27))))'
+                   ' (table_cell "Text A_{b-c}" (at 100 54 0) (size 20 6) (span 1 1)'
                    ' (effects (font (size 1.27 1.27))))))')
     cells, lines = parse_table(node[0] if isinstance(node[0], list) else node)
-    assert len(cells) == 2 and cells[1].pos == (161.29, 62.23) and len(lines) == 5
-    assert plain_markup(cells[1].text) == "Max ripple: 20mV_p-p" and plain_markup("V_{IN}_A") == "V_IN_A"
+    assert len(cells) == 2 and cells[1].pos == (100, 54) and len(lines) == 5
+    assert plain_markup(cells[1].text) == "Text A_b-c" and plain_markup("V_{IN}_A") == "V_IN_A"
 
 
 def test_group_bus_becomes_signal_harness():
@@ -370,14 +370,14 @@ def test_footprint_line_runs_are_joined():
 
 def test_designer_model_names_find_the_kicad_package():
     from convi.models3d import nearest_std_names
-    lib = [x.lower() for x in ["SOT-23-6", "SOT-23", "D_SOD-523", "USON-10_2.5x1.0mm_P0.5mm", "C_0603_1608Metric",
-                               "QFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm", "QFN-16-1EP_4x4mm_P0.65mm_EP2.7x2.7mm_ThermalVias",
+    lib = [x.lower() for x in ["SOT-23-6", "SOT-23", "D_SOD-523", "DFN-8_3.0x2.0mm_P0.5mm", "C_0603_1608Metric",
+                               "QFN-20-1EP_5x5mm_P0.65mm_EP3.1x3.1mm", "QFN-20-1EP_5x5mm_P0.65mm_EP3.3x3.3mm_ThermalVias",
                                "L_Coilcraft_XAL4040"]]
     assert nearest_std_names("sot23-6", lib) == ["sot-23-6"]
     assert nearest_std_names("SOD523F", lib) == ["d_sod-523"]
-    assert nearest_std_names("USON-10_2.5x1mm_P0.5mm", lib) == ["uson-10_2.5x1.0mm_p0.5mm"]
+    assert nearest_std_names("DFN-8_3x2mm_P0.5mm", lib) == ["dfn-8_3.0x2.0mm_p0.5mm"]
     assert nearest_std_names("C_0603_1608Metric_EIA", lib) == ["c_0603_1608metric"]
-    assert nearest_std_names("QFN-16-1EP_4x4mm_P0.65mm", lib) == ["qfn-16-1ep_4x4mm_p0.65mm_ep2.1x2.1mm"]
+    assert nearest_std_names("QFN-20-1EP_5x5mm_P0.65mm", lib) == ["qfn-20-1ep_5x5mm_p0.65mm_ep3.1x3.1mm"]
     assert nearest_std_names("L_Coilcraft-XAL4040", lib) == ["l_coilcraft_xal4040"]
     assert nearest_std_names("VQFN-24", lib) == [] and nearest_std_names("MODULE_VENDOR_X", lib) == []
 
@@ -448,7 +448,7 @@ def test_pinless_symbol_goes_onto_the_grid():
     from convi.kicad.sch import LibSymbol, Schematic, SymbolInstance
     mech = LibSymbol(lib_id="M:Mech")
     sch = Schematic(path=Path("x.kicad_sch"), lib_symbols={"M:Mech": mech})
-    sym = SymbolInstance("M:Mech", "", (283.845, 264.795), 180, "", 1, 1, "u1")   # a pinless mechanical part
+    sym = SymbolInstance("M:Mech", "", (10.4, 20.9), 180, "", 1, 1, "u1")   # a pinless mechanical part
     sch.symbols = [sym]
     sc = SchConverter.__new__(SchConverter)
     sc.issues = Issues()
@@ -582,7 +582,7 @@ def test_chamfered_pad_of_a_bottom_footprint_is_mirrored_back():
 
 
 def test_negated_mixed_condition_splits_into_rules():
-    # a rule 'GND 0.125 mm except zone to zone'
+    # a rule 'GND 0.1 mm except zone to zone'
     from convi.convert import dru
     n = dru.parse_condition("A.NetName == 'GND' && !(A.Type == 'Zone' && B.Type == 'Zone')")
     pairs = dru.split_dnf(n)
@@ -597,7 +597,7 @@ _MINI_PCB = """(kicad_pcb (version 20221018) (generator pcbnew)
   (net 0 "") (net 1 "GND") (net 2 "VCC")
   (footprint "Conn:Peg" (layer "F.Cu") (at 50 50)
     (property "Reference" "J1")
-    (pad "" np_thru_hole circle (at 0 0) (size 0.65 0.65) (drill 0.65) (layers "*.Cu" "*.Mask"))
+    (pad "" np_thru_hole circle (at 0 0) (size 0.7 0.7) (drill 0.7) (layers "*.Cu" "*.Mask"))
     (pad "1" smd rect (at 0 1) (size 0.6 1) (layers "F.Cu" "F.Mask") (net 1 "GND"))
     (pad "2" smd rect (at 0.75 1) (size 0.6 1) (layers "F.Cu" "F.Mask") (net 2 "VCC")))
   (gr_rect (start 40 40) (end 60 60) (layer "Edge.Cuts") (width 0.1)))
@@ -618,7 +618,7 @@ def test_custom_clearance_below_board_minimum_is_kept(tmp_path):
                                           '"min_hole_clearance": 0.25}}}, "net_settings": {"classes": '
                                           '[{"name": "Default", "clearance": 0.2}]}}')
     (tmp_path / "m.kicad_dru").write_text('(version 1)\n(rule "fine"\n  (condition "A.NetName == \'GND\' && '
-                                          'B.NetName == \'VCC\'")\n  (constraint clearance (min 0.14mm)))\n')
+                                          'B.NetName == \'VCC\'")\n  (constraint clearance (min 0.15mm)))\n')
     iss = Issues()
     c = PcbConverter(parse_board(tmp_path / "m.kicad_pcb", iss), ModelResolver(tmp_path, download=False), iss,
                      project=load_settings(tmp_path / "m.kicad_pro"))
@@ -626,7 +626,7 @@ def test_custom_clearance_below_board_minimum_is_kept(tmp_path):
     ir = IRWriter()
     c.build_pcb(ir, tmp_path / "x.PcbDoc")
     rule = next(l for l in ir.lines if "name=KiCad_fine\t" in l)
-    assert f"gap={lim(0.14)}" in rule
+    assert f"gap={lim(0.15)}" in rule
     assert not [i for i in iss.items if i.level == "warning" and "fine" in i.message]
     # the NPTH pad is exactly its hole: its clearance violations are KiCad's own hole clearance violations
     assert c.hole_exact_pads == {"J1-"} and c.hole_clearance_mm == 0.25
@@ -634,25 +634,25 @@ def test_custom_clearance_below_board_minimum_is_kept(tmp_path):
 
 def test_drc_line_pad_keys():
     from convi.pipeline import _drc_pad_keys
-    d = ("Clearance Constraint: (7.615mil < 7.854mil) Between Pad J2-(1181.496mil,3735.039mil) on Multi-Layer "
-         "And Pad J2-A12(1169.291mil,3692.756mil) on F.Cu")
-    assert _drc_pad_keys(d) == {"J2-", "J2-A12"}
+    d = ("Clearance Constraint: (9mil < 10mil) Between Pad J1-(100mil,200mil) on Multi-Layer "
+         "And Pad J1-2(110mil,200mil) on F.Cu")
+    assert _drc_pad_keys(d) == {"J1-", "J1-2"}
 
 
 def test_lost_unrouted_connections_name_their_layers():
     from convi.pipeline import _lost_layers
-    a = ("Un-Routed Net Constraint: Net GND Between Pad C13-2(-2555.905mil,-1090.157mil) on B.Cu And "
-         "Pad C1-2(-2555.905mil,-1033.661mil) on B.Cu ")
-    v = ("Un-Routed Net Constraint: Net GND Between Pad C38-2(3296.85mil,492.126mil) on B.Cu And "
-         "Via (3326.772mil,496.063mil) from F.Cu to B.Cu")
+    a = ("Un-Routed Net Constraint: Net GND Between Pad C2-2(100mil,200mil) on B.Cu And "
+         "Pad C1-2(100mil,300mil) on B.Cu ")
+    v = ("Un-Routed Net Constraint: Net GND Between Pad C3-2(500mil,200mil) on B.Cu And "
+         "Via (550mil,200mil) from F.Cu to B.Cu")
     t = ("Un-Routed Net Constraint: Net GND Between Track (1.0mil,2.0mil)(3.0mil,2.0mil) on In1.Cu And "
          "Pad J1-1(5.0mil,2.0mil) on Multi-Layer")
     vv = "Un-Routed Net Constraint: Net GND Between Via (1.0mil,2.0mil) from F.Cu to B.Cu And Via (3.0mil,2.0mil) from F.Cu to B.Cu"
     assert _lost_layers([a], [a, v]) == {"B.Cu"}
     assert _lost_layers([], [t]) == {"In1.Cu"}
     # the same pair reported the other way round is not a new connection
-    rev = ("Un-Routed Net Constraint: Net GND Between Pad C1-2(-2555.905mil,-1033.661mil) on B.Cu And "
-           "Pad C13-2(-2555.905mil,-1090.157mil) on B.Cu")
+    rev = ("Un-Routed Net Constraint: Net GND Between Pad C1-2(100mil,300mil) on B.Cu And "
+           "Pad C2-2(100mil,200mil) on B.Cu")
     assert _lost_layers([a], [rev]) is None
     assert _lost_layers([a], [a, vv]) is None                  # two vias: any layer may make it
 
@@ -660,7 +660,7 @@ def test_lost_unrouted_connections_name_their_layers():
 def test_templates_folder_is_found_by_pattern_or_environment(tmp_path, monkeypatch):
     from convi.convert.sheet_template import auto_customer, find_templates_dir, parse_name
     monkeypatch.delenv("CONVI_TEMPLATES", raising=False)
-    prj = tmp_path / "ws" / "Projects" / "HW_ACME_WIDGET_R1"
+    prj = tmp_path / "ws" / "Projects" / "ACME_WIDGET"
     prj.mkdir(parents=True)
     assert find_templates_dir(prj) is None
     tpl = tmp_path / "__TeamTemplates"
@@ -668,7 +668,7 @@ def test_templates_folder_is_found_by_pattern_or_environment(tmp_path, monkeypat
     (tpl / "A3 - template - Acme.SchDot").write_bytes(b"")
     assert find_templates_dir(prj) == tpl                      # any '__<Name>Templates' folder above
     assert parse_name(tpl / "A3 - template - Acme.SchDot") == ("A3", "Acme")
-    assert auto_customer("HW_ACME_WIDGET_R1", tpl) == "Acme"
+    assert auto_customer("ACME_WIDGET", tpl) == "Acme"
     other = tmp_path / "elsewhere"
     other.mkdir()
     monkeypatch.setenv("CONVI_TEMPLATES", str(other))
@@ -683,3 +683,96 @@ def test_symbols_are_built_as_one_piece():
     for proc in ("DoCEnd", "DoLCompEnd"):
         assert "LockPrimitives(CurSComp)" in body(proc), proc
     assert "UpdatePrimitivesAccessibility" in body("LockPrimitives(C: Variant)")
+
+
+def _label_sheet():
+    """One sheet: a power symbol RAIL_A, global labels RAIL_A and SIG_1, a local label RAIL_A apart from them."""
+    from types import SimpleNamespace as NS
+    from convi.convert.sch_convert import SchConverter
+    from convi.kicad.common import Issues, TextEffects
+    from convi.kicad.sch import Label, LibSymbol, Schematic
+    te = TextEffects()
+    sch = Schematic(path=Path("a.kicad_sch"))
+    sch.labels = [Label("global_label", "RAIL_A", (0, 0), 0, te, shape="input"),
+                  Label("global_label", "SIG_1", (0, 10), 180, te, shape="output"),
+                  Label("label", "RAIL_A", (50, 0), 0, te)]
+    sch.symbols = [NS(field=lambda n: "RAIL_A")]
+    sc = SchConverter.__new__(SchConverter)
+    sc.issues, sc.global_labels, sc.cache, sc.text_vars = Issues(), "auto", {Path("a"): sch}, {}
+    inst = NS(sch=sch, out_name="a.SchDoc")
+    sc.instances = [inst]
+    sc._lib_for = lambda sh, sym: LibSymbol(lib_id="power:RAIL_A", power="global")
+    sc._sym_ref_unit = lambda i, sym: ("#PWR01", 1)
+    sc.subst = lambda text, i=None: text
+    sc._harness_plan = lambda s: {"ports": {}}
+    return sc, inst, sch
+
+
+def test_global_label_named_like_a_power_symbol_becomes_a_power_port():
+    from convi.altium.ir import IRWriter
+    sc, inst, sch = _label_sheet()
+    sc._resolve_label_mode()
+    assert sc.rail_labels == {"RAIL_A"} and sc.hierarchy_mode == 0      # SIG_1 is still a port
+    ir = IRWriter()
+    for lb in sch.labels:
+        sc._emit_label(ir, inst, lb, lambda p: p)
+    kinds = [(ln.split("\t")[0], "RAIL_A" in ln) for ln in ir.lines]
+    assert kinds == [("POWER", True), ("PORT", False), ("POWER", True)]
+    # no port left at all: Automatic would make net labels global
+    sc, inst, sch = _label_sheet()
+    del sch.labels[1]
+    sc._resolve_label_mode()
+    assert sc.hierarchy_mode == 1
+    # without the power symbol nothing changes
+    sc, inst, sch = _label_sheet()
+    sch.symbols = []
+    sc._resolve_label_mode()
+    assert sc.rail_labels == set() and sc.hierarchy_mode == 0
+
+
+def test_field_text_stored_at_270_or_180_degrees_is_justified_to_its_own_side():
+    from types import SimpleNamespace as NS
+    from convi.convert.sch_convert import SchConverter
+    sc = SchConverter.__new__(SchConverter)
+
+    def draw(t, angle, h, v="center"):
+        return sc._field_draw(NS(transform=t), NS(angle=angle, effects=NS(hjustify=h, vjustify=v)))
+    rot90, rot270, rot0 = (0, 1, -1, 0), (0, -1, 1, 0), (1, 0, 0, 1)
+    for t in (rot90, rot270):
+        a, b = draw(t, 90, "right", "top"), draw(t, 270, "right", "top")
+        assert a[0] == b[0] == 0                        # both upright
+        assert a[1] != b[1] and a[2] != b[2]            # but on opposite sides of the anchor
+    assert draw(rot0, 0, "left") == (0, "left", "center")
+    assert draw(rot0, 180, "left") == (0, "right", "center")
+
+
+def test_net_split_into_two_nets_of_one_name_is_found():
+    from types import SimpleNamespace as NS
+    from convi.verify import AltiumNetlist, compare
+    fps = [NS(ref=f"R{i}", path=f"/{i}", attrs=[], pads=[NS(net="RAIL_A", number="1")]) for i in range(3)]
+    nl = AltiumNetlist(components={f"R{i}": ("", "") for i in range(3)})
+    nl.pin_net = {(f"R{i}", "1"): "RAIL_A" for i in range(3)}
+    nl.pin_piece = {("R0", "1"): 0, ("R1", "1"): 0, ("R2", "1"): 0}
+    c = compare(NS(footprints=fps), nl)
+    assert not c.split and c.nets_ok == 1
+    nl.pin_piece[("R2", "1")] = 7
+    c = compare(NS(footprints=fps), nl)
+    assert c.split == {"RAIL_A": 2} and c.nets_ok == 0 and not c.mismatched_pins
+
+
+def test_update_pcb_keeps_classes_that_exist_only_on_the_board(tmp_path):
+    from convi.convert.project_file import write_prjpcb
+    p = tmp_path / "a.PrjPcb"
+    write_prjpcb(p, ["a.SchDoc"], "a.PcbDoc", None, None)
+    t = p.read_text(encoding="utf-8")
+    assert "[Difference Levels]" not in t and "NetlistSinglePinNets=0" in t
+    write_prjpcb(p, ["a.SchDoc"], "a.PcbDoc", None, None, single_pin_nets=True, keep_board_classes=True)
+    t = p.read_text(encoding="utf-8")
+    sec = t[t.index("[Difference Levels]"):].split()
+    assert "NetlistSinglePinNets=1" in t and [x for x in sec if x.endswith("=0")] == ["Type6=0", "Type32=0", "Type44=0"]
+
+
+def test_library_footprints_are_built_around_the_file_origin():
+    src = (ROOT / "convi/altium/builder_pcb.pas").read_text(encoding="utf-8")
+    body = src[src.index("procedure DoNewLib"):src.index("procedure DoFp;")]
+    assert "OffX := 0;" in body and "OffY := 0;" in body and "XOrigin;" not in body

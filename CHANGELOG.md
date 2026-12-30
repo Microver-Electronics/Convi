@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.3 - 2026-12-30
+
+* A global label named like a power symbol (`GND`, `+3V3`) becomes a power port. Before, it became a port, which Altium
+  never joins with a power port: one KiCad net was two Altium nets of the same name, and *Update PCB* took the net off
+  pads.
+* New check: a KiCad net that Altium compiles into several nets of the same name is reported as an error.
+* Library footprints are centred on the library origin. Before, they lay 50000 mil away from it, so a part placed or
+  updated from the generated PcbLib had its pads far away from the part. The board itself was not affected.
+  Libraries of earlier conversions have this error.
+* Reference and value texts that KiCad stores at 180 or 270 degrees are justified to the correct side.
+* *Update PCB* keeps net classes and differential pairs that exist only on the board, and the nets of single pins.
+  A class removed from the design on purpose has to be deleted on the board by hand.
+
 ## 0.3.2 - 2026-12-29
 
 * Custom-shape pads of bottom-side parts: their copper is no longer mirrored to the wrong side of the pad. Chamfered

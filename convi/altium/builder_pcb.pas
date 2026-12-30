@@ -1109,8 +1109,10 @@ begin
   Client.ShowDocument(Doc);
   PcbLib := PCBServer.GetCurrentPCBLibrary;
   Board := PcbLib.Board;
-  OffX := Board.XOrigin;
-  OffY := Board.YOrigin;
+  { footprint coordinates are relative to (0, 0) of the library file, not to the editor's origin at
+    50000 mil: with that offset Altium places the pads 50000 mil away from the part }
+  OffX := 0;
+  OffY := 0;
   It := PcbLib.LibraryIterator_Create;
   It.SetState_FilterAll;
   DefaultLibComp := It.FirstPCBObject;

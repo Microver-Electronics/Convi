@@ -591,6 +591,10 @@ def convert(ins: Inspection, out_dir: Path, resolver: ModelResolver, opts: Conve
                     iss.error("verify", f"{len(comparison.shorts)} Altium net(s) join several KiCad nets (short in "
                                         "the schematic): " + "; ".join(
                                             f"{an} = {' + '.join(kns)}" for an, kns in list(comparison.shorts.items())[:8]))
+                if comparison.split:
+                    iss.error("verify", f"{len(comparison.split)} KiCad net(s) are split into several Altium nets of the "
+                                        "same name (Update PCB would remove the net from pads): " +
+                              ", ".join(f"{k} ({n})" for k, n in list(comparison.split.items())[:20]))
                 po, so = comparison.pcb_only_components, comparison.sch_only_components
                 if po and so:
                     iss.warn("link", f"{len(so)} schematic part(s) have no footprint and {len(po)} footprint(s) have "
@@ -712,6 +716,10 @@ def convert(ins: Inspection, out_dir: Path, resolver: ModelResolver, opts: Conve
                  hierarchy_mode=schc.hierarchy_mode if schc else 2,
                  allow_port_net_names=schc.allow_port_net_names if schc else False,
                  erc_pin_map=kicad_pin_map(ins.settings.data),
+                 single_pin_nets=pcbc is not None,
+                 # classes and pairs KiCad keeps outside the schematic: Update PCB must not delete them
+                 keep_board_classes=pcbc is not None and bool(
+                     pcbc.board_net_classes - (schc.schematic_classes if schc else set()) or pcbc.board_diff_pairs),
                  append_sheet_numbers=schc.append_sheet_numbers if schc else False,
                  cross_refs=bool(((ins.settings.data or {}).get("schematic", {}).get("drawing", {}) or {})
                                  .get("intersheets_ref_show")))

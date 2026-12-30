@@ -372,6 +372,8 @@ Measured on Altium Designer 26.x unless stated otherwise.
   member nets `<port>.<entry>`. No script property sets a connector's side: Convi patches it in the closed file
   (section 4.7). The harness type label is set through `GetState_HarnessConnectorType` after the entries exist.
   File units: Location/XSize/PrimaryConnectionPosition in 10 mil, DistanceFromTop in 100 mil.
+* A port never joins a power port of the same name: Altium compiles two nets with one name, so name-based
+  checks cannot see it (`AltiumNetlist.pin_piece` tells them apart). KiCad joins a global label and a power symbol.
 * A net label never joins a port of the same name; KiCad joins a local and a global label of the same name.
 
 ### 4.6 Project file (`.PrjPcb`)
@@ -386,6 +388,10 @@ Measured on Altium Designer 26.x unless stated otherwise.
   writes Altium's defaults and new warnings appear. Convi writes the matrix: pin x pin from KiCad's
   `erc.pin_map` (all N when KiCad's `pin_to_pin` is ignored), pin x port / sheet entry not reported (KiCad never
   compares them), others Altium defaults.
+* `[Difference Levels]` (Project Options > Comparator): `TypeN=0` ignores a difference. Types 6 and 32 are Extra Net
+  Classes and Extra Differential Pairs (which is which: `UNVERIFIED`), 44 Changed Net Colors (ignored by default).
+  Without them Update PCB deletes classes and pairs that exist only on the board. `NetlistSinglePinNets=1` keeps the
+  nets of single pins.
 * Intersheet references: `AutoCrossReferences=1`, `CrossRefSheetStyle=2`, `CrossRefLocationStyle=0`,
   `CrossRefPorts=3`, `CrossRefCrossSheets=1`.
 
@@ -452,7 +458,8 @@ Measured on Altium Designer 26.x unless stated otherwise.
 * Footprint texts stay upright unless `(unlocked yes)`.
 * Symbol transform (`sch_symbol.cpp`): table for 0/90/180/270, mirror composed afterwards; library coordinates
   are Y-up and inverted on load. Verified: 98.7 % of about 20 000 demo pins land on wires or labels.
-* Field draw rotation and effective justification follow `sch_field.cpp`.
+* Field draw rotation and effective justification follow `sch_field.cpp`. A field stored at 180/270 deg is drawn
+  upright, but its justification follows the stored angle (use the angle itself, not angle % 180).
 * Labels: a local label at angle 0 has its text right of the anchor; hierarchical/global labels at angle 0 have
   the body to the right and the wire on the left.
 * Names are escaped (`{slash}`, `{colon}` ...): `unescape_name`. Overbar `~{RST}` equals Altium `R\S\T\`.
@@ -506,6 +513,7 @@ Do not copy KiCad's look (KiCad ground triangles drawn as signal ground, carets 
 
 ### 6.2 Schematic
 * Global labels -> power ports (exact global connectivity in a hierarchical project; option `--global-labels`).
+  Without hierarchical pins they are ports, except names that a power symbol uses too (`rail_labels`): power ports.
   Hierarchical labels -> ports; sheet pins -> sheet entries; local labels -> net labels.
 * A local label that has a same-named global or hierarchical label becomes a port, pointing away from its wire,
   unless it is already wired to that label.
@@ -721,11 +729,11 @@ Typical times: 45 s to 340 s per project depending on size (Python about 10 s; t
 * Net ties with two pad groups: Altium warns "isolated copper".
 * Custom rules listed in section 8.3 as not converted.
 * Floating directives from schematic rule-area net-class flags (an Altium blanket would be exact; blanket API untested).
-* PcbLib rule checks run through an automation bridge may report "origin outside the footprint" on every footprint
-  (the bridge does not subtract the library origin); placement on the board is exact.
 * Manufacturing outputs: the Draftsman *Transmission Line Structure* table stays empty (no impedance profiles in
   KiCad); very wide boards are placed side by side at a smaller scale; assembly print pages keep the template's
   scale; Draftsman BOM / variant settings are left as in the template.
+* A part refreshed from the library gets new pads, and those are not members of the pad classes that Convi makes for
+  rules (`Convi_...`): add them again by hand.
 
 ---
 
@@ -747,6 +755,21 @@ Typical times: 45 s to 340 s per project depending on size (Python about 10 s; t
 ## 14. Log
 
 New entries go on top. Keep entries short; move lasting facts into sections 4 to 12.
+
+### 2026-12-30 Release 0.3.3: split supply nets, library origin, Update PCB, text side
+* Observation (a multi-sheet board with global labels named like power symbols): the read-back was exact by name, but
+  *Update PCB* on a copy took nets off pads, deleted classes and pairs that exist only on the board, and parts placed
+  from the PcbLib had their pads 50000 mil away. Some references lay over their symbol.
+* Cause: (1) port and power port of one name are two Altium nets, and the comparison went by name; (2) `DoNewLib` added
+  the library editor's origin to every coordinate. Every earlier conversion looked at has this offset. The older note
+  that the automation bridge was at fault was wrong; (3) `NetlistSinglePinNets=0` and the comparator defaults;
+  (4) `_field_draw` used angle % 180.
+* Change: `rail_labels`, `_emit_rail`, `_field_draw` (`sch_convert.py`); `pin_piece`, `Comparison.split` (`verify.py`);
+  `DoNewLib` with offset 0 (`builder_pcb.pas`); `difference_levels`, `single_pin_nets` (`project_file.py`).
+* Result: VERIFIED on a copy in Altium with the board file of an earlier conversion: no split net, all library pads equal
+  to KiCad, parts refreshed from the library stay in place, Update PCB keeps classes, pairs and single-pin nets. It
+  still takes the net off pads of parts whose symbol has no pin (mounting holes), as the schematic says. Offline IR
+  before/after: the other test projects identical. A full conversion of a large board with these changes ran in Altium with 0 errors: VERIFIED.
 
 ### 2026-12-29 Release 0.3.2: custom pad copper, mechanical layers, shape check
 * Check of a board Convi had not seen (section 13, item 1). Nets, pins, pads, BOM and ECO were exact, but the custom
